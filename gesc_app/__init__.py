@@ -91,3 +91,47 @@ def patch_item_search():
 
 
 patch_item_search()
+
+
+def patch_frappe_compat():
+	"""Two gaps in this frappe version that ms_hrms runs into, closed without editing either app.
+
+	- `frappe.N_`: newer ms_hrms does `from frappe import N_` (mark a string for translation and
+	  translate it later, in the recipient's language). This frappe has no N_, so provide the
+	  standard no-op: it returns the string untranslated.
+	- `follow_document` is typed `doc_name: str`, but autoincrement doctypes (PWA Notification)
+	  have int names, so inserting one as a user with "Follow documents I create" raised a type
+	  error and the notification was lost. Pass the name as text.
+	"""
+	import frappe
+
+	if not hasattr(frappe, "N_"):
+
+		def N_(message):
+			return message
+
+		frappe.N_ = N_
+
+	try:
+		from frappe.desk.form import document_follow
+	except Exception:
+		return
+	original = document_follow.follow_document
+	if getattr(original, "__gesc_str_name__", False):
+		return
+
+	def follow_document(doctype, doc_name, user):
+		return original(doctype, str(doc_name) if doc_name is not None else doc_name, user)
+
+	follow_document.__gesc_str_name__ = True
+	document_follow.follow_document = follow_document
+	for path in ("frappe.model.document", "frappe.share", "frappe.desk.like", "frappe.desk.form.utils"):
+		try:
+			module = __import__(path, fromlist=["follow_document"])
+		except Exception:
+			continue
+		if getattr(module, "follow_document", None) is original:
+			module.follow_document = follow_document
+
+
+patch_frappe_compat()
