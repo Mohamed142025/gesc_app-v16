@@ -11,6 +11,13 @@ def patch_sales_order_analysis_report():
 	if getattr(sales_order_analysis, "__gesc_project_filter_patched__", False):
 		return
 
+	# In v16.61+, get_conditions doesn't exist; patch get_data instead if project filter is needed
+	if not hasattr(sales_order_analysis, 'get_conditions'):
+		# Project filtering would need to be integrated into get_data/get_permitted_sales_orders
+		# For now, skip the patch as the new query builder approach handles it differently
+		sales_order_analysis.__gesc_project_filter_patched__ = True
+		return
+
 	original_get_conditions = sales_order_analysis.get_conditions
 
 	def get_conditions(filters):

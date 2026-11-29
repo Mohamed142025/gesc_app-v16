@@ -139,6 +139,11 @@ def sync_user(user):
 	for key, row in marked.items():
 		if key in wanted:
 			continue
+		if not frappe.db.exists(row.share_doctype, row.share_name):
+			# The document was deleted: its share goes with it (a DocShare's on_trash would
+			# comment on the deleted document).
+			frappe.db.delete("DocShare", row.name)
+			continue
 		if row.write or row.submit or row.share:
 			frappe.db.set_value("DocShare", row.name, MARK, 0, update_modified=False)
 			continue

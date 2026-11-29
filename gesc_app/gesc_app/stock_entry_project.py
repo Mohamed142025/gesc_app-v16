@@ -4,18 +4,42 @@ The standard project field shows right after the entry type instead of under the
 dimensions, and every item takes the entry's project. An installation ("تركيب", a Material
 Issue) needs a project: choosing it fills the items with all the stock in the project's
 warehouse, which the installed materials are issued from.
+
+The paper voucher's number ("رقم الإذن الورقي") is kept on the entry, so a paper voucher can be
+found on the system; it can be filled in on an entry already submitted.
 """
 
 import json
 
 import frappe
 from frappe import _
+from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.custom.doctype.property_setter.property_setter import make_property_setter
 
 INSTALLATION = "تركيب"
+PAPER_VOUCHER = "custom_paper_voucher_no"
 
 
 def setup():
+	create_custom_fields(
+		{
+			"Stock Entry": [
+				{
+					"fieldname": PAPER_VOUCHER,
+					"label": "رقم الإذن الورقي",
+					"fieldtype": "Data",
+					"insert_after": "custom_project_title",
+					"in_standard_filter": 1,
+					"in_list_view": 1,
+					"search_index": 1,
+					"allow_on_submit": 1,
+					"no_copy": 1,
+					"module": "Gesc App",
+				}
+			]
+		},
+		update=True,
+	)
 	if not frappe.db.exists("Stock Entry Type", INSTALLATION):
 		frappe.get_doc({"doctype": "Stock Entry Type", "name": INSTALLATION, "purpose": "Material Issue"}).insert(
 			ignore_permissions=True
