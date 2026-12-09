@@ -388,6 +388,11 @@ doc_events = {
 # Scheduled Tasks
 # ---------------
 
+scheduler_events = {
+	# Absent on the days HRMS auto attendance skips; off unless site config gesc_mark_missing_absent = 1
+	"daily": ["gesc_app.gesc_app.missing_absence.daily"],
+}
+
 # scheduler_events = {
 # 	"all": [
 # 		"gesc_app.tasks.all"
