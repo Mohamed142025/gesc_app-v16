@@ -38,6 +38,10 @@ frappe.ui.form.on("Quotation", {
 	},
 
 	refresh(frm) {
+		// "Add multiple" on every proposal's table, as ERPNext gives the items table.
+		for (let n = 1; n <= GESC_MAX_OPTIONS; n++) {
+			frm.get_field(`custom_option_${n}_items`)?.grid?.set_multiple_add("item_code", "qty");
+		}
 		gesc_items_label(frm);
 		gesc_move_items_to_option_one(frm);
 		if (frm.doc.docstatus === 0 && frm.doc.custom_has_options && !frm.doc.custom_options_common_items) {

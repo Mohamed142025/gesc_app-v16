@@ -222,6 +222,14 @@ def setup():
 		},
 		update=True,
 	)
+	# Download / Upload of each proposal's rows, as on the quotation's items table (a
+	# Custom Field has no such property of its own).
+	from frappe.custom.doctype.property_setter.property_setter import make_property_setter
+
+	for n in range(1, MAX_OPTIONS + 1):
+		filters = {"doc_type": "Quotation", "field_name": table(n), "property": "allow_bulk_edit"}
+		if frappe.db.get_value("Property Setter", filters, "value") != "1":
+			make_property_setter("Quotation", table(n), "allow_bulk_edit", 1, "Check", validate_fields_for_doctype=False)
 	frappe.clear_cache(doctype="Quotation")
 
 
@@ -440,7 +448,9 @@ def rows_by_item(doc):
 
 	An item is the same item code in each proposal (a row's "يُطبع مع الصنف" stands in for its
 	own code), its first time in one proposal with its first time in the others and so on. A row
-	"يُطبع مع الصنف" joins that item (its first one) instead of counting as one more.
+	"يُطبع مع الصنف" joins that item instead of counting as one more: the one of that code with
+	the same printed name (its alternative name), when the code is quoted more than once; else its
+	first one.
 	Rows ticked "تجميع في الطباعة" with the same code and the same printed name (the
 	alternative name, or the item's name) are one item however many there are: its rows of
 	proposal 1, then of proposal 2... Ticked items with the same printed name share one title.
@@ -457,7 +467,13 @@ def rows_by_item(doc):
 		seen = {}
 		for row in items:
 			if row.get(PRINT_WITH):
-				key = next((k for k in keys if k[0] == code(row)), (code(row), 0))
+				# The item of that code with the same printed name (the alternative name), when the
+				# code is quoted more than once; else its first one.
+				same = [k for k in keys if k[0] == code(row)]
+				key = next(
+					(k for k in same if title(rows[k][0]["row"]) == title(row)),
+					same[0] if same else (code(row), 0),
+				)
 			elif row.get("custom_group_in_print"):
 				key = (code(row), "grouped", title(row))
 			else:
