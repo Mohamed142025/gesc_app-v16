@@ -197,6 +197,8 @@ def setup_task_execution():
 
 
 def setup_custom_fields():
+	# The checklist moved from a section of the first tab to its own tab.
+	frappe.delete_doc_if_exists("Custom Field", "Task-custom_inspection_checklist_section")
 	create_custom_fields(
 		{
 			"Task Type": [
@@ -360,6 +362,32 @@ def setup_custom_fields():
 					"label": "رقم الفيلا / الشقة",
 					"fieldtype": "Data",
 					"insert_after": "custom_district_street",
+					"module": MODULE,
+				},
+				# The Site Engineer's checklist (inspection_checklist), on its own tab after the
+				# items tab: shown as tap cards in the HTML field, kept in the hidden table.
+				{
+					"fieldname": "custom_inspection_checklist_tab",
+					"label": "قائمة مراجعة المعاينة",
+					"fieldtype": "Tab Break",
+					"insert_after": "custom_execution_documents",
+					"depends_on": IS_INSPECTION,
+					"module": MODULE,
+				},
+				{
+					"fieldname": "custom_inspection_checklist_html",
+					"fieldtype": "HTML",
+					"insert_after": "custom_inspection_checklist_tab",
+					"module": MODULE,
+				},
+				{
+					"fieldname": "custom_inspection_checklist",
+					"label": "قائمة مراجعة المعاينة",
+					"fieldtype": "Table",
+					"options": "Task Inspection Checklist Item",
+					"insert_after": "custom_inspection_checklist_html",
+					"hidden": 1,
+					"no_copy": 1,
 					"module": MODULE,
 				},
 				{

@@ -61,7 +61,7 @@ doctype_js = {
 		"public/js/quotation_options.js",
 	],
 	"Project": ["public/js/project.js", "public/js/project_controls.js"],
-	"Task": ["public/js/task.js", "public/js/task_execution.js"],
+	"Task": ["public/js/task.js", "public/js/task_execution.js", "public/js/inspection_checklist.js"],
 	"Project Item": "public/js/project_item.js",
 	"Sales Order": ["public/js/sales_order.js", "public/js/sales_order_project.js"],
 	"Delivery Note": "public/js/delivery_note.js",
@@ -236,7 +236,10 @@ doc_events = {
 		"before_cancel": "gesc_app.gesc_app.journal_entry_workflow.before_cancel",
 	},
 	"Task": {
-		"validate": "gesc_app.gesc_app.task_execution.validate_task",
+		"validate": [
+			"gesc_app.gesc_app.task_execution.validate_task",
+			"gesc_app.gesc_app.inspection_checklist.validate",
+		],
 		"on_update": [
 			"gesc_app.gesc_app.task_utils.sync_responsible_assignment",
 			"gesc_app.gesc_app.task_execution.on_task_update",
