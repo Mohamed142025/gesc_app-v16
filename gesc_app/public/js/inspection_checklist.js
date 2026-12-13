@@ -109,7 +109,7 @@
 					<div class="gic-bar"><span style="width:${pct}%"></span></div>
 					<div class="gic-hint">${
 						can_edit
-							? __("اضغط على البند للتعليم عليه. الملاحظة والمرفق اختياريان، والتعليم على كل البنود إلزامي قبل «تم المعاينة».")
+							? __("اضغط على البند للتعليم عليه، ويتم الحفظ تلقائيًا. الملاحظة والمرفق اختياريان، والتعليم على كل البنود إلزامي قبل «تم المعاينة».")
 							: __("القائمة للعرض فقط في هذه المرحلة.")
 					}</div>
 				</div>
@@ -128,9 +128,22 @@
 		});
 	}
 
+	// Frappe hides the workflow actions while the form has unsaved changes, and the save
+	// button is easy to miss on a phone: each change to the list is saved by itself.
+	let save_timer = null;
+	function autosave(frm) {
+		if (frm.is_new()) return;
+		clearTimeout(save_timer);
+		save_timer = setTimeout(() => {
+			if (frappe.ui.form.is_saving) return autosave(frm);
+			if (frm.is_dirty() && editable(frm)) frm.save();
+		}, 1000);
+	}
+
 	function act(frm, action, row, $el) {
 		if (!row) return;
-		const set = (fieldname, value) => frappe.model.set_value(ROW_DOCTYPE, row.name, fieldname, value);
+		const set = (fieldname, value) =>
+			frappe.model.set_value(ROW_DOCTYPE, row.name, fieldname, value).then(() => autosave(frm));
 		if (action === "toggle") {
 			set("done", row.done ? 0 : 1);
 		} else if (action === "note") {
