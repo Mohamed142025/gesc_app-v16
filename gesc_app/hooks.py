@@ -264,6 +264,10 @@ doc_events = {
 			"gesc_app.gesc_app.project_access.on_todo_change",
 		],
 	},
+	# A tag on a document with a long title fits its Tag Link (tag_title).
+	"Tag Link": {
+		"validate": "gesc_app.gesc_app.tag_title.shorten_title",
+	},
 	"System Settings": {
 		"on_update": "gesc_app.gesc_app.assignment_edit.apply_setting",
 	},
