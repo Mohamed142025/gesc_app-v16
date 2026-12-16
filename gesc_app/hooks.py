@@ -142,6 +142,7 @@ after_migrate = [
 	"gesc_app.item_description_setup.setup_item_description_fields",
 	"gesc_app.gesc_app.task_execution_setup.setup_task_execution",
 	"gesc_app.gesc_app.project_controls_setup.setup_project_controls",
+	"gesc_app.gesc_app.task_dependency.setup",
 	"gesc_app.gesc_app.quotation_approval_setup.setup_quotation_approval",
 	"gesc_app.gesc_app.quotation_addendum.setup_quotation_addendum",
 	"gesc_app.gesc_app.private_comments.setup_private_comments",
@@ -236,13 +237,17 @@ doc_events = {
 		"before_cancel": "gesc_app.gesc_app.journal_entry_workflow.before_cancel",
 	},
 	"Task": {
+		# A task is not started before the tasks it depends on are closed (task_dependency).
+		"onload": "gesc_app.gesc_app.task_dependency.onload",
 		"validate": [
+			"gesc_app.gesc_app.task_dependency.validate",
 			"gesc_app.gesc_app.task_execution.validate_task",
 			"gesc_app.gesc_app.inspection_checklist.validate",
 		],
 		"on_update": [
 			"gesc_app.gesc_app.task_utils.sync_responsible_assignment",
 			"gesc_app.gesc_app.task_execution.on_task_update",
+			"gesc_app.gesc_app.task_dependency.on_update",
 		],
 	},
 	"Warehouse": {

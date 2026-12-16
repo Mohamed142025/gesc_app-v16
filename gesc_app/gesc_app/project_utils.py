@@ -2,8 +2,18 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, today
 
+from gesc_app.gesc_app.doctype.project_task_template.project_task_template import parse_row_numbers
+
+DEFAULT_TASK_TYPE = "مهمة داخلية"
+
 
 def generate_tasks_from_template(doc, method=None):
+	"""Create the project's tasks from its Project Task Template.
+
+	Picking a template again, or a second template, adds only the tasks the
+	project does not already have: a task whose subject (and parent) is already
+	on the project is kept as it is and is not made twice. A group row's
+	sub-tasks become its children (parent_task), with the group's dates."""
 	if not doc.custom_task_template:
 		return
 
@@ -15,61 +25,105 @@ def generate_tasks_from_template(doc, method=None):
 	if not template.tasks:
 		return
 
+	# Tasks already on the project, before this run: (parent_task, subject) -> task.
+	existing = {}
+	for task in frappe.get_all(
+		"Task",
+		filters={"project": doc.name},
+		fields=["name", "subject", "parent_task", "is_group", "exp_end_date"],
+		order_by="creation asc",
+	):
+		existing.setdefault(((task.parent_task or ""), (task.subject or "").strip()), task)
+
+	# Task's type is required on the site: a row without one is an internal task.
+	default_type = DEFAULT_TASK_TYPE if frappe.db.exists("Task Type", DEFAULT_TASK_TYPE) else None
+
 	project_start = doc.expected_start_date or today()
 	previous_task_end = project_start
-	created = 0
+	created = skipped = 0
+	# Template row number -> its task, for the «يعتمد على» column.
+	row_tasks = {}
 
 	for row in template.tasks:
+		subject = (row.subject or "").strip()
+		if not subject:
+			continue
+
 		if row.sequential:
 			start_date = add_days(previous_task_end, row.start_after_days or 0)
 		else:
 			start_date = add_days(project_start, row.start_after_days or 0)
 
 		end_date = add_days(start_date, max(row.duration_days or 1, 1) - 1)
+
+		task_type = row.task_type or default_type
+		depends_on = [row_tasks[n] for n in parse_row_numbers(row.depends_on_rows) if n in row_tasks]
+
+		task = existing.get(("", subject))
+		if task:
+			skipped += 1
+			# The next sequential task follows the task as it stands now.
+			end_date = task.exp_end_date or end_date
+			parent_name = task.name if task.is_group else None
+			row_tasks[row.idx] = task.name
+			_add_dependencies(task.name, depends_on)
+		else:
+			description = row.description or ""
+			if row.default_role:
+				role_note = _("Suggested responsible role: {0}").format(row.default_role)
+				description = f"{description}\n\n{role_note}" if description else role_note
+
+			new_task = frappe.get_doc(
+				{
+					"doctype": "Task",
+					"project": doc.name,
+					"subject": subject,
+					"description": description,
+					"priority": row.priority or "Medium",
+					"is_milestone": row.is_milestone,
+					"is_group": row.is_group,
+					"type": task_type,
+					"exp_start_date": start_date,
+					"exp_end_date": end_date,
+					"status": "Open",
+					"depends_on": [{"task": name} for name in depends_on],
+				}
+			)
+			new_task.insert(ignore_permissions=True)
+			created += 1
+			parent_name = new_task.name if row.is_group else None
+			row_tasks[row.idx] = new_task.name
+
 		previous_task_end = end_date
 
-		description = row.description or ""
-		if row.default_role:
-			role_note = _("Suggested responsible role: {0}").format(row.default_role)
-			description = f"{description}\n\n{role_note}" if description else role_note
-
-		new_task = frappe.get_doc(
-			{
-				"doctype": "Task",
-				"project": doc.name,
-				"subject": row.subject,
-				"description": description,
-				"priority": row.priority or "Medium",
-				"is_milestone": row.is_milestone,
-				"is_group": row.is_group,
-				"exp_start_date": start_date,
-				"exp_end_date": end_date,
-				"status": "Open",
-			}
-		)
-		new_task.insert(ignore_permissions=True)
-		created += 1
-
-		if row.is_group and row.sub_tasks_text:
+		if parent_name and row.sub_tasks_text:
+			parent_dates = frappe.db.get_value(
+				"Task", parent_name, ["exp_start_date", "exp_end_date"], as_dict=True
+			)
 			for sub_subject in row.sub_tasks_text.splitlines():
 				sub_subject = sub_subject.strip()
 				if not sub_subject:
 					continue
 
-				sub_task = frappe.get_doc(
+				if (parent_name, sub_subject) in existing:
+					skipped += 1
+					continue
+
+				# ERPNext adds the child to the parent's depends_on itself (populate_depends_on).
+				frappe.get_doc(
 					{
 						"doctype": "Task",
 						"project": doc.name,
+						"parent_task": parent_name,
 						"subject": sub_subject,
+						"priority": row.priority or "Medium",
+						"type": task_type,
+						"exp_start_date": parent_dates.exp_start_date,
+						"exp_end_date": parent_dates.exp_end_date,
 						"status": "Open",
 					}
-				)
-				sub_task.insert(ignore_permissions=True)
+				).insert(ignore_permissions=True)
 				created += 1
-
-				new_task.append("depends_on", {"task": sub_task.name})
-
-			new_task.save(ignore_permissions=True)
 
 	if created:
 		frappe.msgprint(
@@ -77,6 +131,26 @@ def generate_tasks_from_template(doc, method=None):
 			alert=True,
 			indicator="green",
 		)
+	elif skipped:
+		frappe.msgprint(
+			_("All tasks of template {0} are already on this project.").format(frappe.bold(template.template_name)),
+			alert=True,
+			indicator="blue",
+		)
+
+
+def _add_dependencies(task_name, depends_on):
+	"""A task already on the project still gets the template's «يعتمد على» it lacks."""
+	if not depends_on:
+		return
+	task = frappe.get_doc("Task", task_name)
+	have = {row.task for row in task.depends_on}
+	missing = [name for name in depends_on if name not in have and name != task.name]
+	if not missing:
+		return
+	for name in missing:
+		task.append("depends_on", {"task": name})
+	task.save(ignore_permissions=True)
 
 
 @frappe.whitelist()
