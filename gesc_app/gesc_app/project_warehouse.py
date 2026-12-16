@@ -29,7 +29,7 @@ def setup():
 					"fieldname": "custom_project_warehouse_section",
 					"label": "مخازن المشاريع",
 					"fieldtype": "Section Break",
-					"insert_after": "custom_execution_send_notify_role",
+					"insert_after": "custom_inspection_assign_role",
 					"module": MODULE,
 				},
 				{

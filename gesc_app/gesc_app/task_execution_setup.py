@@ -77,11 +77,15 @@ MATERIAL_ONLY_SUBMITTAL = "doc.custom_is_material_submittal"
 # The project is required on every kind but the pre-quotation inspection (task_execution).
 PROJECT_REQUIRED = f"eval:doc.custom_has_work_items || {SUBMITTAL_JS}"
 
+# Assigned pre-quotation inspections once marked inspected (Projects Settings).
+INSPECTION_MANAGER = "Inspection Manager"
+
 ROLE_TRANSLATIONS = {
 	SITE_ENGINEER: "مهندس الموقع",
 	TECHNICAL_OFFICE: "المكتب الفني",
 	DOCUMENT_CONTROLLER: "مراقب الوثائق",
 	OPERATIONS: "إدارة العمليات",
+	INSPECTION_MANAGER: "مدير المعاينات",
 }
 
 # state, style, who may edit it, task status it sets
@@ -595,6 +599,15 @@ def setup_custom_fields():
 					"options": "Role",
 					"insert_after": "custom_execution_section",
 					"description": "عند إرسال مهمة «أعمال تنفيذ بنود» للمكتب الفني يصل إشعار تلقائي لكل مستخدم له هذا الدور. اتركه فارغاً لإيقاف الإشعار.",
+					"module": MODULE,
+				},
+				{
+					"fieldname": "custom_inspection_assign_role",
+					"label": "الدور الذي تُعيَّن له المعاينات",
+					"fieldtype": "Link",
+					"options": "Role",
+					"insert_after": "custom_execution_send_notify_role",
+					"description": "عند «تم المعاينة» في مهمة «معاينة ما قبل عرض السعر» تُعيَّن المهمة تلقائياً لكل مستخدم له هذا الدور، وتُغلق تعييناتهم عند «بدء العمل» أو الإلغاء. اتركه فارغاً لإيقاف التعيين.",
 					"module": MODULE,
 				},
 			],

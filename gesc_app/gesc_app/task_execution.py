@@ -34,6 +34,8 @@ TECHNICAL_OFFICE = "Technical Office"
 WORKFLOW_NAME = "تنفيذ بنود المهام"
 TASK_TYPE_NAME = "أعمال تنفيذ بنود"
 INSPECTION_TYPE_NAME = "معاينة ما قبل عرض السعر"
+# Projects Settings: the role an inspection is assigned to once the Site Engineer marks it inspected.
+INSPECTION_ASSIGN_ROLE_FIELD = "custom_inspection_assign_role"
 
 STATE_OPEN = "مفتوحة"
 STATE_PENDING_REVIEW = "في انتظار مراجعة المكتب الفني"
@@ -45,6 +47,7 @@ STATE_NOTES_DONE = "تم العمل على الملاحظات"
 STATE_APPROVED = "معتمد"
 STATE_INSPECTED = "تم المعاينة"
 STATE_DONE = "تم التنفيذ"
+STATE_CANCELLED = "ملغي"
 
 ACTION_SEND = "إرسال للمكتب الفني"
 ACTION_START = "بدء العمل"
@@ -174,6 +177,12 @@ def on_task_update(doc, method=None):
 		return
 
 	if doc.get("custom_is_pre_quotation_inspection"):
+		if doc.flags.assign_inspection:
+			doc.flags.assign_inspection = None
+			_assign_inspection(doc)
+		if doc.flags.close_inspection_todos:
+			status, doc.flags.close_inspection_todos = doc.flags.close_inspection_todos, None
+			_close_inspection_todos(doc, status)
 		if doc.flags.make_quotation:
 			doc.flags.make_quotation = None
 			quotation = _create_task_quotation(doc)
@@ -694,6 +703,8 @@ def _apply_inspection_transition(doc, new_state):
 			frappe.throw(_("اكتب اسم المشروع في «بيانات المشروع / الموقع»."))
 		_check_customer(doc)
 		_check_sales_items(rows)
+		# Assigned once the task is saved in its new state.
+		doc.flags.assign_inspection = True
 
 	elif new_state == STATE_IN_PROGRESS:
 		# The Technical Office starts from the Site Engineer's figures.
@@ -705,10 +716,63 @@ def _apply_inspection_transition(doc, new_state):
 		_validate_quantities_and_documents(rows, documents=False)
 		# The Quotation is made once the task is saved in its new state.
 		doc.flags.make_quotation = True
+		# The work has started: the inspection's assignments are done.
+		doc.flags.close_inspection_todos = "Closed"
+
+	elif new_state == STATE_CANCELLED:
+		doc.flags.close_inspection_todos = "Cancelled"
 
 	elif new_state == STATE_DONE:
 		_validate_quantities_and_documents(rows, documents=False)
 		_set_completed(doc)
+
+
+def _assign_inspection(doc):
+	"""Assign the inspected task to every user with the role chosen in Projects Settings,
+	so the Technical Office sees it in their ToDo list and hears of it."""
+	from frappe.desk.form.assign_to import _add
+
+	role = frappe.db.get_single_value("Projects Settings", INSPECTION_ASSIGN_ROLE_FIELD)
+	users = [user for user in users_with_role(role) if user != frappe.session.user]
+	if not users:
+		return
+
+	details = [_("معاينة {0} «{1}» جاهزة لمراجعة المكتب الفني.").format(doc.name, escape_html(doc.subject or ""))]
+	if doc.get("custom_customer"):
+		details.append(_("العميل: {0}").format(escape_html(doc.custom_customer)))
+	if doc.get("custom_project_name"):
+		details.append(_("المشروع: {0}").format(escape_html(doc.custom_project_name)))
+	details.append(_("عدد البنود: {0}").format(len(doc.custom_execution_items)))
+
+	# assign_to tells of users it shared the task with; the Site Engineer needs none of it.
+	messages = len(frappe.local.message_log)
+	_add(
+		{
+			"doctype": doc.doctype,
+			"name": doc.name,
+			"assign_to": users,
+			"description": "<br>".join(details),
+		},
+		ignore_permissions=True,
+	)
+	del frappe.local.message_log[messages:]
+
+
+def _close_inspection_todos(doc, status):
+	"""Close the open assignments of the role's users on the inspection: done once work
+	starts, cancelled with the task."""
+	role = frappe.db.get_single_value("Projects Settings", INSPECTION_ASSIGN_ROLE_FIELD)
+	users = users_with_role(role)
+	if not users:
+		return
+	for name in frappe.get_all(
+		"ToDo",
+		filters={"reference_type": doc.doctype, "reference_name": doc.name, "status": "Open", "allocated_to": ["in", users]},
+		pluck="name",
+	):
+		todo = frappe.get_doc("ToDo", name)
+		todo.status = status
+		todo.save(ignore_permissions=True)
 
 
 def _check_sales_items(rows):
