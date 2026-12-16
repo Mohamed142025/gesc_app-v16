@@ -2,7 +2,11 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, today
 
-from gesc_app.gesc_app.doctype.project_task_template.project_task_template import parse_row_numbers
+from gesc_app.gesc_app.doctype.project_task_template.project_task_template import (
+	parse_row_numbers,
+	row_assignees,
+)
+from gesc_app.gesc_app.task_start_assignment import ASSIGNEES_FIELD, assign_if_due
 
 DEFAULT_TASK_TYPE = "مهمة داخلية"
 
@@ -43,6 +47,8 @@ def generate_tasks_from_template(doc, method=None):
 	created = skipped = 0
 	# Template row number -> its task, for the «يعتمد على» column.
 	row_tasks = {}
+	# New tasks with people to assign on their start date.
+	to_assign = []
 
 	for row in template.tasks:
 		subject = (row.subject or "").strip()
@@ -58,6 +64,7 @@ def generate_tasks_from_template(doc, method=None):
 
 		task_type = row.task_type or default_type
 		depends_on = [row_tasks[n] for n in parse_row_numbers(row.depends_on_rows) if n in row_tasks]
+		assignees = _assignees_text(row_assignees(row))
 
 		task = existing.get(("", subject))
 		if task:
@@ -69,7 +76,7 @@ def generate_tasks_from_template(doc, method=None):
 			_add_dependencies(task.name, depends_on)
 		else:
 			description = row.description or ""
-			if row.default_role:
+			if row.default_role in ROLE_NOTES:
 				role_note = _("Suggested responsible role: {0}").format(row.default_role)
 				description = f"{description}\n\n{role_note}" if description else role_note
 
@@ -87,10 +94,13 @@ def generate_tasks_from_template(doc, method=None):
 					"exp_end_date": end_date,
 					"status": "Open",
 					"depends_on": [{"task": name} for name in depends_on],
+					ASSIGNEES_FIELD: assignees,
 				}
 			)
 			new_task.insert(ignore_permissions=True)
 			created += 1
+			if assignees:
+				to_assign.append(new_task.name)
 			parent_name = new_task.name if row.is_group else None
 			row_tasks[row.idx] = new_task.name
 
@@ -110,7 +120,7 @@ def generate_tasks_from_template(doc, method=None):
 					continue
 
 				# ERPNext adds the child to the parent's depends_on itself (populate_depends_on).
-				frappe.get_doc(
+				sub_task = frappe.get_doc(
 					{
 						"doctype": "Task",
 						"project": doc.name,
@@ -121,9 +131,18 @@ def generate_tasks_from_template(doc, method=None):
 						"exp_start_date": parent_dates.exp_start_date,
 						"exp_end_date": parent_dates.exp_end_date,
 						"status": "Open",
+						# The group's people do its sub-tasks too.
+						ASSIGNEES_FIELD: assignees,
 					}
 				).insert(ignore_permissions=True)
 				created += 1
+				if assignees:
+					to_assign.append(sub_task.name)
+
+	# A task that starts today (or already should have) is assigned at once; the rest by
+	# the daily job on their start date.
+	for name in to_assign:
+		assign_if_due(frappe.get_doc("Task", name))
 
 	if created:
 		frappe.msgprint(
@@ -137,6 +156,19 @@ def generate_tasks_from_template(doc, method=None):
 			alert=True,
 			indicator="blue",
 		)
+
+
+ROLE_NOTES = ("مدير الحساب", "مهندس الموقع", "مهندس مكتب فني")
+
+
+def _assignees_text(employees):
+	"""The employees as the task keeps them: one "ID: name" a line."""
+	if not employees:
+		return None
+	names = dict(
+		frappe.get_all("Employee", filters={"name": ["in", employees]}, fields=["name", "employee_name"], as_list=True)
+	)
+	return "\n".join(f"{e}: {names.get(e) or ''}" for e in employees)
 
 
 def _add_dependencies(task_name, depends_on):

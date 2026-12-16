@@ -15,6 +15,10 @@
   "start_after_days",
   "duration_days",
   "default_role",
+  "employee",
+  "employee_name",
+  "select_team",
+  "team_employees",
   "description",
   "is_group",
   "sub_tasks_text"
@@ -91,8 +95,39 @@
   {
    "fieldname": "default_role",
    "fieldtype": "Select",
-   "label": "الدور المقترح للمسئول",
-   "options": "\nمدير الحساب\nمهندس الموقع\nمهندس مكتب فني"
+   "label": "المسئول",
+   "options": "\nمدير الحساب\nمهندس الموقع\nمهندس مكتب فني\nموظف\nفريق عمل",
+   "description": "موظف أو فريق عمل: يُكلَّفون بالتاسك في يوم بدايتها"
+  },
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "label": "الموظف",
+   "options": "Employee",
+   "depends_on": "eval:doc.default_role=='موظف'",
+   "mandatory_depends_on": "eval:doc.default_role=='موظف'"
+  },
+  {
+   "fieldname": "employee_name",
+   "fieldtype": "Data",
+   "label": "اسم الموظف",
+   "fetch_from": "employee.employee_name",
+   "read_only": 1,
+   "depends_on": "eval:doc.default_role=='موظف'"
+  },
+  {
+   "fieldname": "select_team",
+   "fieldtype": "Button",
+   "label": "اختيار فريق العمل",
+   "depends_on": "eval:doc.default_role=='فريق عمل'"
+  },
+  {
+   "fieldname": "team_employees",
+   "fieldtype": "Small Text",
+   "label": "فريق العمل",
+   "read_only": 1,
+   "depends_on": "eval:doc.default_role=='فريق عمل'",
+   "description": "موظف في كل سطر"
   },
   {
    "fieldname": "description",
@@ -116,7 +151,7 @@
  ],
  "istable": 1,
  "links": [],
- "modified": "2026-12-16 12:00:00.000000",
+ "modified": "2026-12-16 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "Gesc App",
  "name": "Project Task Template Item",

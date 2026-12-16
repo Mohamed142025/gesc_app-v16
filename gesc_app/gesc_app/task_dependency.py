@@ -46,19 +46,27 @@ def setup():
 
 def get_blocking_tasks(doc):
 	"""The tasks this one depends on that are still open, as dicts (name, subject, status)."""
+	blocking = []
 	names = [row.task for row in doc.get("depends_on") or [] if row.task and row.task != doc.name]
-	if not names:
-		return []
-	return [
-		t
-		for t in frappe.get_all(
-			"Task",
-			filters={"name": ["in", names], "status": ["not in", CLOSED]},
-			fields=["name", "subject", "status", "parent_task"],
-		)
-		# A group's own sub-tasks do not hold the group back.
-		if t.parent_task != doc.name
-	]
+	if names:
+		blocking = [
+			t
+			for t in frappe.get_all(
+				"Task",
+				filters={"name": ["in", names], "status": ["not in", CLOSED]},
+				fields=["name", "subject", "status", "parent_task"],
+			)
+			# A group's own sub-tasks do not hold the group back.
+			if t.parent_task != doc.name
+		]
+
+	# A sub-task waits with its group: what holds the group back holds it back too.
+	if doc.get("parent_task"):
+		seen = {t.name for t in blocking}
+		blocking += [
+			t for t in get_blocking_tasks(frappe.get_doc("Task", doc.parent_task)) if t.name not in seen
+		]
+	return blocking
 
 
 def _is_starting(doc, before):
@@ -121,12 +129,26 @@ def notify_released_tasks(doc):
 		pluck="parent",
 		distinct=True,
 	)
+	# The sub-tasks of a released group are released with it.
+	waiting += [
+		child
+		for group in list(waiting)
+		for child in frappe.get_all("Task", filters={"parent_task": group}, pluck="name", order_by="lft")
+		if child not in waiting and child != doc.name
+	]
 	for name in waiting:
 		# The group of this sub-task is not held back by it (see get_blocking_tasks).
 		if name == doc.parent_task:
 			continue
 		task = frappe.get_doc("Task", name)
 		if task.status not in NOT_STARTED or get_blocking_tasks(task):
+			continue
+
+		# A template task whose people wait for it is assigned now (if its start date has
+		# come); the assignment itself tells them.
+		from gesc_app.gesc_app.task_start_assignment import assign_if_due
+
+		if assign_if_due(task):
 			continue
 
 		users = set(frappe.parse_json(task.get("_assign") or "[]"))

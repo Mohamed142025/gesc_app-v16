@@ -143,6 +143,7 @@ after_migrate = [
 	"gesc_app.gesc_app.task_execution_setup.setup_task_execution",
 	"gesc_app.gesc_app.project_controls_setup.setup_project_controls",
 	"gesc_app.gesc_app.task_dependency.setup",
+	"gesc_app.gesc_app.task_start_assignment.setup",
 	"gesc_app.gesc_app.quotation_approval_setup.setup_quotation_approval",
 	"gesc_app.gesc_app.quotation_addendum.setup_quotation_addendum",
 	"gesc_app.gesc_app.private_comments.setup_private_comments",
@@ -402,7 +403,11 @@ doc_events = {
 
 scheduler_events = {
 	# Absent on the days HRMS auto attendance skips; off unless site config gesc_mark_missing_absent = 1
-	"daily": ["gesc_app.gesc_app.missing_absence.daily"],
+	"daily": [
+		"gesc_app.gesc_app.missing_absence.daily",
+		# Template tasks: their people are assigned on the start date (task_start_assignment).
+		"gesc_app.gesc_app.task_start_assignment.daily",
+	],
 }
 
 # scheduler_events = {

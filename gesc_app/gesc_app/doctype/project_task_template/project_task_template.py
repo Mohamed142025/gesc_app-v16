@@ -13,9 +13,33 @@ def parse_row_numbers(value):
 	return [int(n) for n in re.findall(r"\d+", value or "")]
 
 
+EMPLOYEE = "موظف"
+TEAM = "فريق عمل"
+
+
+def parse_employees(value):
+	"""A team field, one "ID: name" a line -> the employee IDs."""
+	ids = []
+	for line in (value or "").splitlines():
+		employee = line.split(":")[0].strip()
+		if employee and employee not in ids:
+			ids.append(employee)
+	return ids
+
+
+def row_assignees(row):
+	"""The employees a template row's task is assigned to on its start date."""
+	if row.default_role == EMPLOYEE:
+		return [row.employee] if row.employee else []
+	if row.default_role == TEAM:
+		return parse_employees(row.team_employees)
+	return []
+
+
 class ProjectTaskTemplate(Document):
 	def validate(self):
 		for row in self.tasks:
+			self.validate_assignees(row)
 			if re.sub(r"[\d\s,،]", "", row.depends_on_rows or ""):
 				frappe.throw(
 					_("سطر {0}: «يعتمد على» أرقام سطور فقط، مفصولة بفاصلة (مثال: 2,3).").format(row.idx)
@@ -30,3 +54,19 @@ class ProjectTaskTemplate(Document):
 						else _("السطر الأول لا يعتمد على سطر آخر.")
 					)
 			row.depends_on_rows = ",".join(str(n) for n in numbers)
+
+	def validate_assignees(self, row):
+		if row.default_role != EMPLOYEE:
+			row.employee = row.employee_name = None
+		if row.default_role != TEAM:
+			row.team_employees = None
+			return
+
+		ids = parse_employees(row.team_employees)
+		if not ids:
+			frappe.throw(_("سطر {0}: اختر موظفي فريق العمل.").format(row.idx))
+		names = dict(frappe.get_all("Employee", filters={"name": ["in", ids]}, fields=["name", "employee_name"], as_list=True))
+		missing = [e for e in ids if e not in names]
+		if missing:
+			frappe.throw(_("سطر {0}: موظف غير موجود: {1}").format(row.idx, ", ".join(missing)))
+		row.team_employees = "\n".join(f"{e}: {names[e]}" for e in ids)
