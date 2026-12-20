@@ -497,34 +497,48 @@ def create_material_request(task, quantities=None):
 	return material_request.name
 
 
-def copy_task_attachments(task, doc):
-	"""Attach to `doc` every file of the task: those attached to it and those in its
-	attach fields and tables. The copies share the stored file instead of duplicating it."""
-	# One copy per stored file, keyed by its URL.
-	files = {}
-	for file in frappe.get_all(
-		"File",
-		filters={"attached_to_doctype": "Task", "attached_to_name": task.name, "is_folder": 0},
-		fields=["name", "file_url"],
-		order_by="creation",
-	):
-		files.setdefault(file.file_url, file.name)
+# The history of the files ever put on an item: a file removed from its item stays here,
+# and goes to no Material Request.
+DOCUMENTS_HISTORY_DOCTYPE = "Task Execution Document"
+
+
+def task_document_urls(task):
+	"""The files the task holds now: in its attach fields and those of its tables (the
+	items' files among them), not the document history nor files only uploaded to it."""
+	urls = []
 	for row in [task, *task.get_all_children()]:
+		if row.doctype == DOCUMENTS_HISTORY_DOCTYPE:
+			continue
 		for df in row.meta.get("fields", {"fieldtype": ("in", ("Attach", "Attach Image"))}):
 			url = row.get(df.fieldname)
-			if url and url not in files:
-				name = frappe.db.get_value("File", {"file_url": url, "is_folder": 0})
-				if name:
-					files[url] = name
+			if url and url not in urls:
+				urls.append(url)
+	return urls
 
+
+def copy_task_attachments(task, doc):
+	"""Attach to `doc` the files the task holds now (task_document_urls). A file uploaded to
+	the task and then removed from its item is not carried. The copies share the stored
+	file instead of duplicating it."""
 	attached = set(
 		frappe.get_all(
 			"File", filters={"attached_to_doctype": doc.doctype, "attached_to_name": doc.name}, pluck="file_url"
 		)
 	)
-	for url, name in files.items():
-		if url not in attached:
+	for url in task_document_urls(task):
+		if url in attached:
+			continue
+		# The task's own File for the URL, else any File for it.
+		name = frappe.db.get_value(
+			"File", {"file_url": url, "is_folder": 0, "attached_to_doctype": "Task", "attached_to_name": task.name}
+		) or frappe.db.get_value("File", {"file_url": url, "is_folder": 0})
+		if not name:
+			continue
+		try:
 			frappe.get_doc("File", name).create_attachment_copy(doc.doctype, doc.name, ignore_permissions=True)
+		except OSError:
+			# Its stored file is gone: the request is raised without it.
+			frappe.log_error(f"Task {task.name}: {url}", "Task file missing on disk")
 
 
 def get_project_warehouse(project, company=None):
