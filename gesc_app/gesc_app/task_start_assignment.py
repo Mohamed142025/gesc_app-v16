@@ -90,8 +90,13 @@ def assign_if_due(task):
 			"Employee", filters={"name": ["in", employees]}, fields=["name", "user_id"], as_list=True
 		)
 	)
-	assign_to = [users[e] for e in employees if users.get(e)]
-	without_user = [e for e in employees if not users.get(e)]
+	enabled = set(
+		frappe.get_all(
+			"User", filters={"name": ["in", [u for u in users.values() if u]], "enabled": 1}, pluck="name"
+		)
+	)
+	assign_to = [users[e] for e in employees if users.get(e) in enabled]
+	without_user = [e for e in employees if users.get(e) not in enabled]
 
 	if assign_to:
 		args = {
@@ -116,6 +121,6 @@ def assign_if_due(task):
 	if without_user:
 		task.add_comment(
 			"Info",
-			_("لم يُكلَّف بالمهمة لأنه بدون مستخدم: {0}").format(", ".join(without_user)),
+			_("لم يُكلَّف بالمهمة لأنه بدون مستخدم مفعّل: {0}").format(", ".join(without_user)),
 		)
 	return True

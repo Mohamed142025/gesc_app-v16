@@ -427,9 +427,23 @@ def complete_inspection(doc, method=None):
 	task.update_project()
 	task.unassign_todo()
 	task.add_comment("Info", _("اكتملت المهمة تلقائياً بتسجيل عرض السعر {0} نهائياً.").format(doc.name))
+	_release_waiting_tasks(task)
 	frappe.msgprint(
 		_("اكتملت مهمة المعاينة {0}.").format(get_link_to_form("Task", task.name)), alert=True, indicator="green"
 	)
+
+
+def _release_waiting_tasks(task):
+	"""The tasks waiting on this one are free now. A failure here is logged: it must not
+	hold up the Quotation."""
+	from gesc_app.gesc_app.task_dependency import notify_released_tasks
+
+	frappe.db.savepoint("release_waiting_tasks")
+	try:
+		notify_released_tasks(task)
+	except Exception:
+		frappe.db.rollback(save_point="release_waiting_tasks")
+		frappe.log_error(title=f"Releasing tasks waiting on {task.name}")
 
 
 def validate_task_type(doc, method=None):

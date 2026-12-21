@@ -1,11 +1,12 @@
 import frappe
 from frappe import _
-from frappe.utils import add_days, today
+from frappe.utils import add_days, escape_html, today
 
 from gesc_app.gesc_app.doctype.project_task_template.project_task_template import (
 	parse_row_numbers,
 	row_assignees,
 )
+from gesc_app.gesc_app.task_dependency import CLOSED, NOT_STARTED, WORKFLOW_OPEN
 from gesc_app.gesc_app.task_start_assignment import ASSIGNEES_FIELD, assign_if_due
 
 DEFAULT_TASK_TYPE = "مهمة داخلية"
@@ -34,7 +35,7 @@ def generate_tasks_from_template(doc, method=None):
 	for task in frappe.get_all(
 		"Task",
 		filters={"project": doc.name},
-		fields=["name", "subject", "parent_task", "is_group", "exp_end_date"],
+		fields=["name", "subject", "parent_task", "is_group", "exp_end_date", "status", "workflow_state"],
 		order_by="creation asc",
 	):
 		existing.setdefault(((task.parent_task or ""), (task.subject or "").strip()), task)
@@ -49,6 +50,8 @@ def generate_tasks_from_template(doc, method=None):
 	row_tasks = {}
 	# New tasks with people to assign on their start date.
 	to_assign = []
+	# What the template asked for and the project's own tasks did not allow.
+	notes = []
 
 	for row in template.tasks:
 		subject = (row.subject or "").strip()
@@ -71,9 +74,11 @@ def generate_tasks_from_template(doc, method=None):
 			skipped += 1
 			# The next sequential task follows the task as it stands now.
 			end_date = task.exp_end_date or end_date
+			if row.is_group and row.sub_tasks_text and not task.is_group:
+				_make_group(task, notes)
 			parent_name = task.name if task.is_group else None
 			row_tasks[row.idx] = task.name
-			_add_dependencies(task.name, depends_on)
+			_add_dependencies(task.name, depends_on, notes)
 		else:
 			description = row.description or ""
 			if row.default_role in ROLE_NOTES:
@@ -156,6 +161,8 @@ def generate_tasks_from_template(doc, method=None):
 			alert=True,
 			indicator="blue",
 		)
+	if notes:
+		frappe.msgprint(notes, title=_("ملاحظات على تطبيق النموذج"), as_list=True, indicator="orange")
 
 
 ROLE_NOTES = ("مدير الحساب", "مهندس الموقع", "مهندس مكتب فني")
@@ -171,13 +178,57 @@ def _assignees_text(employees):
 	return "\n".join(f"{e}: {names.get(e) or ''}" for e in employees)
 
 
-def _add_dependencies(task_name, depends_on):
-	"""A task already on the project still gets the template's «يعتمد على» it lacks."""
+def _make_group(task, notes):
+	"""A task already on the project that the template has as a group: it becomes one, to
+	take the sub-tasks, unless work on it has started."""
+	if task.status not in NOT_STARTED or (task.workflow_state or WORKFLOW_OPEN) != WORKFLOW_OPEN:
+		notes.append(
+			_("لم تُنشأ التاسكات الفرعية تحت «{0}»: المهمة موجودة كمهمة عادية وبدأ العمل عليها.").format(
+				escape_html(task.subject)
+			)
+		)
+		return
+	frappe.db.set_value("Task", task.name, "is_group", 1)
+	task.is_group = 1
+
+
+def _waits_on(task_name, other):
+	"""Whether task_name waits on other, directly or through the tasks it depends on."""
+	seen, todo = set(), [task_name]
+	while todo:
+		found = set(
+			frappe.get_all(
+				"Task Depends On", filters={"parent": ["in", todo], "parenttype": "Task"}, pluck="task"
+			)
+		)
+		if other in found:
+			return True
+		seen.update(todo)
+		todo = [name for name in found if name and name not in seen]
+	return False
+
+
+def _add_dependencies(task_name, depends_on, notes):
+	"""A task already on the project still gets the template's «يعتمد على» it lacks, but
+	not one that would make two tasks wait on each other."""
 	if not depends_on:
 		return
 	task = frappe.get_doc("Task", task_name)
+	if task.status in CLOSED:
+		return
 	have = {row.task for row in task.depends_on}
-	missing = [name for name in depends_on if name not in have and name != task.name]
+	missing = []
+	for name in depends_on:
+		if name in have or name == task.name:
+			continue
+		if _waits_on(name, task.name):
+			notes.append(
+				_("لم تُضف اعتمادية «{0}» على «{1}»: الثانية تعتمد على الأولى في المشروع أصلاً.").format(
+					escape_html(task.subject), escape_html(frappe.db.get_value("Task", name, "subject"))
+				)
+			)
+			continue
+		missing.append(name)
 	if not missing:
 		return
 	for name in missing:
