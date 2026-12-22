@@ -6,6 +6,7 @@ from gesc_app.gesc_app.doctype.project_task_template.project_task_template impor
 	parse_row_numbers,
 	row_assignees,
 )
+from gesc_app.gesc_app.project_plan import PLAN, plan_changed, row_changed
 from gesc_app.gesc_app.task_dependency import CLOSED, NOT_STARTED, WORKFLOW_OPEN
 from gesc_app.gesc_app.task_start_assignment import ASSIGNEES_FIELD, assign_if_due
 
@@ -13,25 +14,20 @@ DEFAULT_TASK_TYPE = "مهمة داخلية"
 
 
 def generate_tasks_from_template(doc, method=None):
-	"""Create the project's tasks from its Project Task Template.
+	"""Create the project's tasks from its «خطة المشروع» (project_plan), the rows its
+	Project Task Template put there and the project's own changes to them.
 
-	Picking a template again, or a second template, adds only the tasks the
-	project does not already have: a task whose subject (and parent) is already
-	on the project is kept as it is and is not made twice. A group row's
-	sub-tasks become its children (parent_task), with the group's dates."""
-	if not doc.custom_task_template:
-		return
-
-	if not doc.has_value_changed("custom_task_template"):
-		return
-
-	template = frappe.get_doc("Project Task Template", doc.custom_task_template)
-
-	if not template.tasks:
+	Each save that changes the plan makes the tasks its rows do not have yet: a row keeps
+	its task's name (row.task), and a task whose subject (and parent) is already on the
+	project is taken as the row's, not made twice. A row whose task was deleted is not
+	made again, and a row the save did not change leaves its task as it is. A group row's sub-tasks become its children (parent_task), with the
+	group's dates."""
+	if not doc.get(PLAN) or not plan_changed(doc):
 		return
 
 	# Tasks already on the project, before this run: (parent_task, subject) -> task.
 	existing = {}
+	by_name = {}
 	for task in frappe.get_all(
 		"Task",
 		filters={"project": doc.name},
@@ -39,23 +35,27 @@ def generate_tasks_from_template(doc, method=None):
 		order_by="creation asc",
 	):
 		existing.setdefault(((task.parent_task or ""), (task.subject or "").strip()), task)
+		by_name[task.name] = task
 
 	# Task's type is required on the site: a row without one is an internal task.
 	default_type = DEFAULT_TASK_TYPE if frappe.db.exists("Task Type", DEFAULT_TASK_TYPE) else None
 
 	project_start = doc.expected_start_date or today()
 	previous_task_end = project_start
-	created = skipped = 0
-	# Template row number -> its task, for the «يعتمد على» column.
+	created = 0
+	# Plan row number -> its task, for the «يعتمد على» column.
 	row_tasks = {}
 	# New tasks with people to assign on their start date.
 	to_assign = []
-	# What the template asked for and the project's own tasks did not allow.
+	# What the plan asked for and the project's own tasks did not allow.
 	notes = []
 
-	for row in template.tasks:
+	for row in doc.get(PLAN):
 		subject = (row.subject or "").strip()
 		if not subject:
+			continue
+		if row.task and row.task not in by_name:
+			# Its task was deleted, or moved to another project: not made again.
 			continue
 
 		if row.sequential:
@@ -69,15 +69,21 @@ def generate_tasks_from_template(doc, method=None):
 		depends_on = [row_tasks[n] for n in parse_row_numbers(row.depends_on_rows) if n in row_tasks]
 		assignees = _assignees_text(row_assignees(row))
 
-		task = existing.get(("", subject))
+		task = by_name.get(row.task) or existing.get(("", subject))
+		if task and row.task == task.name and not row_changed(doc, row):
+			# A row the save left as it was: its task is not touched (a sub-task or a
+			# dependency taken off the task since stays off).
+			row_tasks[row.idx] = task.name
+			previous_task_end = task.exp_end_date or end_date
+			continue
 		if task:
-			skipped += 1
 			# The next sequential task follows the task as it stands now.
 			end_date = task.exp_end_date or end_date
 			if row.is_group and row.sub_tasks_text and not task.is_group:
 				_make_group(task, notes)
 			parent_name = task.name if task.is_group else None
 			row_tasks[row.idx] = task.name
+			_link_row(row, task.name)
 			_add_dependencies(task.name, depends_on, notes)
 		else:
 			description = row.description or ""
@@ -108,6 +114,7 @@ def generate_tasks_from_template(doc, method=None):
 				to_assign.append(new_task.name)
 			parent_name = new_task.name if row.is_group else None
 			row_tasks[row.idx] = new_task.name
+			_link_row(row, new_task.name)
 
 		previous_task_end = end_date
 
@@ -121,7 +128,6 @@ def generate_tasks_from_template(doc, method=None):
 					continue
 
 				if (parent_name, sub_subject) in existing:
-					skipped += 1
 					continue
 
 				# ERPNext adds the child to the parent's depends_on itself (populate_depends_on).
@@ -151,18 +157,19 @@ def generate_tasks_from_template(doc, method=None):
 
 	if created:
 		frappe.msgprint(
-			_("{0} tasks were created from template {1}.").format(created, frappe.bold(template.template_name)),
+			_("اتعمل {0} تاسك من خطة المشروع.").format(created),
 			alert=True,
 			indicator="green",
 		)
-	elif skipped:
-		frappe.msgprint(
-			_("All tasks of template {0} are already on this project.").format(frappe.bold(template.template_name)),
-			alert=True,
-			indicator="blue",
-		)
 	if notes:
 		frappe.msgprint(notes, title=_("ملاحظات على تطبيق النموذج"), as_list=True, indicator="orange")
+
+
+def _link_row(row, task_name):
+	"""The plan row keeps its task, on the form too (the saved project is sent back)."""
+	if row.task != task_name:
+		row.task = task_name
+		row.db_set("task", task_name, update_modified=False)
 
 
 ROLE_NOTES = ("مدير الحساب", "مهندس الموقع", "مهندس مكتب فني")

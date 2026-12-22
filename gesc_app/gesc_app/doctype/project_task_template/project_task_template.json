@@ -62,7 +62,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-09-11 00:00:00.000000",
+ "modified": "2026-12-21 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Gesc App",
  "name": "Project Task Template",
@@ -106,5 +106,6 @@
  "sort_order": "DESC",
  "states": [],
  "title_field": "template_name",
- "track_changes": 1
+ "track_changes": 1,
+ "show_title_field_in_link": 1
 }

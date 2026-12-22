@@ -60,7 +60,9 @@ doctype_js = {
 		# Proposals (Opt.1, Opt.2...) and the Sales Order of the chosen one (quotation_options).
 		"public/js/quotation_options.js",
 	],
-	"Project": ["public/js/project.js", "public/js/project_controls.js"],
+	# «خطة المشروع»: the template rows' handlers are shared with Project Task Template (project_plan).
+	"Project": ["public/js/project.js", "public/js/project_controls.js", "public/js/task_template_rows.js"],
+	"Project Task Template": "public/js/task_template_rows.js",
 	"Task": ["public/js/task.js", "public/js/task_execution.js", "public/js/inspection_checklist.js"],
 	"Project Item": "public/js/project_item.js",
 	"Sales Order": ["public/js/sales_order.js", "public/js/sales_order_project.js"],
@@ -344,7 +346,11 @@ doc_events = {
 		"validate": "gesc_app.gesc_app.quotation_approval.validate_settings",
 	},
 	"Project": {
-		"validate": "gesc_app.gesc_app.project_controls.validate_project",
+		"validate": [
+			"gesc_app.gesc_app.project_controls.validate_project",
+			# Picking a task template fills «خطة المشروع» (project_plan).
+			"gesc_app.gesc_app.project_plan.validate",
+		],
 		# Every new project gets its own warehouse (project_warehouse).
 		"after_insert": "gesc_app.gesc_app.project_warehouse.create_project_warehouse",
 		"on_update": [
