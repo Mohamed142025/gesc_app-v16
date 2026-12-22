@@ -154,3 +154,27 @@ msgstr "حدد لمن الإعلان: أقسام أو مسميات وظيفية 
 
 msgid "No documents make up this figure."
 msgstr "لا توجد مستندات وراء هذا الرقم."
+
+msgid "Project Task Template"
+msgstr "نموذج تاسكات المشروع"
+
+msgid "Project Task Template Item"
+msgstr "سطر نموذج التاسكات"
+
+msgid "Is Group"
+msgstr "مجموعة"
+
+msgid "Low"
+msgstr "منخفضة"
+
+msgid "Medium"
+msgstr "متوسطة"
+
+msgid "High"
+msgstr "عالية"
+
+msgid "Urgent"
+msgstr "عاجلة"
+
+msgid "Suggested responsible role: {0}"
+msgstr "الدور المسئول المقترح: {0}"

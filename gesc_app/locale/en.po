@@ -8,3 +8,198 @@ msgstr ""
 
 msgid "الموقف المالي للعقود"
 msgstr "Contracts Financial Position"
+
+msgid "ابدأ العمل على المهمة: {0} (موعد البدء {1})"
+msgstr "Start work on task: {0} (start date {1})"
+
+msgid "اتضاف {0} سطر لخطة المشروع. عدّل فيها لو محتاج، والتاسكات هتتعمل منها لما تحفظ."
+msgstr "{0} rows were added to the project plan. Change them if needed; the tasks are made from them when you save."
+
+msgid "اتعمل {0} تاسك من خطة المشروع."
+msgstr "{0} tasks were created from the project plan."
+
+msgid "اختيار فريق العمل"
+msgstr "Select Team"
+
+msgid "اسم الموظف"
+msgstr "Employee Name"
+
+msgid "اسم النموذج"
+msgstr "Template Name"
+
+msgid "اكتب عنوان كل تاسك فرعي في سطر منفصل. هتتعمل تلقائيًا وتتحط في جدول Dependent Tasks بتاع التاسك الأساسي"
+msgstr "Write each sub-task's title on its own line. They are created automatically and added to the main task's Dependent Tasks table."
+
+msgid "الأولوية"
+msgstr "Priority"
+
+msgid "التاسك اللي اتعملت من السطر ده في المشروع. تعديل السطر بعد كده مش بيغيّر التاسك، عدّل التاسك نفسها."
+msgstr "The task made from this row in the project. Changing the row afterwards does not change the task: edit the task itself."
+
+msgid "التاسك في المشروع"
+msgstr "Task in Project"
+
+msgid "التاسكات"
+msgstr "Tasks"
+
+msgid "التاسكات الفرعية (سطر لكل تاسك)"
+msgstr "Sub-tasks (one per line)"
+
+msgid "السطر الأول لا يعتمد على سطر آخر."
+msgstr "The first row cannot depend on another row."
+
+msgid "المدة (أيام)"
+msgstr "Duration (Days)"
+
+msgid "المسئول"
+msgstr "Responsible"
+
+msgid "المهمة {0} صارت متاحة للعمل بعد إقفال {1}"
+msgstr "Task {0} is now available to work on, after {1} was closed"
+
+msgid "المهمة مقفولة"
+msgstr "Task is locked"
+
+msgid "الموظف"
+msgstr "Employee"
+
+msgid "الموظفون"
+msgstr "Employees"
+
+msgid "بدأت المهمة قبل إقفال المهام التي تعتمد عليها: {0}"
+msgstr "The task was started before the tasks it depends on were closed: {0}"
+
+msgid "بعد انتهاء التاسك السابق"
+msgstr "After Previous Task"
+
+msgid "تحميل خطة المشروع من النموذج"
+msgstr "Load Project Plan from Template"
+
+msgid "تفاصيل"
+msgstr "Details"
+
+msgid "حفظ"
+msgstr "Save"
+
+msgid "خطة المشروع"
+msgstr "Project Plan"
+
+msgid "سطر {0} «{1}» يعتمد على سطر {2} «{3}»، ويجب أن يأتي قبله في الترتيب."
+msgstr "Row {0} «{1}» depends on row {2} «{3}», so it must come after it."
+
+msgid "سطر {0} «{1}»: أُلغي اعتماده على سطر محذوف: {2}"
+msgstr "Row {0} «{1}»: its dependency on a deleted row was removed: {2}"
+
+msgid "سطر {0} «{1}»: تغيّر ترتيب السطور، فصار «يعتمد على» {2} بدل {3}."
+msgstr "Row {0} «{1}»: the rows were reordered, so «Depends On» is now {2} instead of {3}."
+
+msgid "سطر {0}: «يعتمد على» أرقام سطور فقط، مفصولة بفاصلة (مثال: 2,3)."
+msgstr "Row {0}: «Depends On» takes row numbers only, separated by commas (e.g. 2,3)."
+
+msgid "سطر {0}: اختر الموظف."
+msgstr "Row {0}: select the employee."
+
+msgid "سطر {0}: اختر موظفي فريق العمل."
+msgstr "Row {0}: select the team's employees."
+
+msgid "سطر {0}: موظف غير موجود: {1}"
+msgstr "Row {0}: employee not found: {1}"
+
+msgid "سطر {0}: يعتمد فقط على سطر قبله (من 1 إلى {1})."
+msgstr "Row {0}: can only depend on an earlier row (1 to {1})."
+
+msgid "عنوان التاسك"
+msgstr "Task Title"
+
+msgid "فارغ = مهمة داخلية"
+msgstr "Empty = Internal Task"
+
+msgid "فريق العمل"
+msgstr "Team"
+
+msgid "فريق عمل"
+msgstr "Team"
+
+msgid "قائمة التاسكات"
+msgstr "Task List"
+
+msgid "كل سطور النموذج موجودة في خطة المشروع."
+msgstr "All of the template's rows are already in the project plan."
+
+msgid "لا يمكن بدء العمل على هذه المهمة قبل إقفال المهام التي تعتمد عليها:<br>{0}"
+msgstr "Work on this task cannot start before the tasks it depends on are closed:<br>{0}"
+
+msgid "لا يمكن بدء العمل عليها أو تغيير حالتها قبل إقفالها."
+msgstr "It cannot be started or have its status changed until they are closed."
+
+msgid "لديك صلاحية البدء استثناءً، وسيُسجَّل ذلك على المهمة."
+msgstr "You may start it as an exception; this will be recorded on the task."
+
+msgid "لم تُضف اعتمادية «{0}» على «{1}»: الثانية تعتمد على الأولى في المشروع أصلاً."
+msgstr "The dependency of «{0}» on «{1}» was not added: the second already depends on the first in the project."
+
+msgid "لم تُنشأ التاسكات الفرعية تحت «{0}»: المهمة موجودة كمهمة عادية وبدأ العمل عليها."
+msgstr "Sub-tasks were not created under «{0}»: the task exists as a regular task and work on it has started."
+
+msgid "لم يُكلَّف بالمهمة لأنه بدون مستخدم مفعّل: {0}"
+msgstr "Not assigned to the task because they have no active user: {0}"
+
+msgid "لو متفعّل، يبدأ بعد نهاية التاسك السابق في النموذج. لو غير متفعّل، يبدأ محسوباً من تاريخ بداية المشروع مباشرة."
+msgstr "If checked, it starts after the previous task in the list ends. If not, it is counted from the project's start date."
+
+msgid "مثال: 2 أو 2,3 — لا يبدأ العمل على التاسك قبل إقفال هذه التاسكات"
+msgstr "E.g. 2 or 2,3: work on this task cannot start until those tasks are closed"
+
+msgid "مدير الحساب"
+msgstr "Account Manager"
+
+msgid "معلم رئيسي (Milestone)"
+msgstr "Milestone"
+
+msgid "ملاحظات"
+msgstr "Notes"
+
+msgid "ملاحظات على تطبيق النموذج"
+msgstr "Notes on applying the template"
+
+msgid "مهندس الموقع"
+msgstr "Site Engineer"
+
+msgid "مهندس مكتب فني"
+msgstr "Technical Office Engineer"
+
+msgid "موظف"
+msgstr "Employee"
+
+msgid "موظف أو فريق عمل: يُكلَّفون بالتاسك في يوم بدايتها"
+msgstr "Employee or Team: assigned the task on its start date"
+
+msgid "موظف في كل سطر"
+msgstr "One employee per line"
+
+msgid "نسخة من سطور النموذج لهذا المشروع فقط: عدّل فيها قبل الحفظ، والتاسكات تتعمل منها. سطر جديد يتعمل له تاسك عند الحفظ، وتعديل سطر اتعملت له تاسك مش بيغيّر التاسك."
+msgstr "This project's own copy of the template's rows: change them before saving; the tasks are made from them. A new row gets a task when you save; changing a row that already has a task does not change the task."
+
+msgid "نشط"
+msgstr "Active"
+
+msgid "نموذج التاسكات حسب نوع المشروع"
+msgstr "Task Template (by Project Type)"
+
+msgid "نوع المشروع"
+msgstr "Project Type"
+
+msgid "نوع المهمة"
+msgstr "Task Type"
+
+msgid "هذه المهمة تنتظر إقفال:"
+msgstr "This task is waiting for these to close:"
+
+msgid "يبدأ بعد (أيام)"
+msgstr "Start After (Days)"
+
+msgid "يعتمد على (أرقام السطور)"
+msgstr "Depends On (Row Numbers)"
+
+msgid "يعرض فقط النماذج المرتبطة بنوع المشروع المختار أعلاه. سطوره بتتنسخ في تاب «خطة المشروع»، تعدّل فيها، وبعد الحفظ تتعمل التاسكات منها."
+msgstr "Shows only the templates of the project type above. Its rows are copied to the «Project Plan» tab, where you can change them; the tasks are made from them when you save."
