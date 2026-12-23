@@ -8,6 +8,11 @@ A user with an open assignment (ToDo) on the project is given read on them throu
 when their roles do not let them read them already (a Site Engineer reads only the Sales
 Orders they made, say).
 
+The Site Engineer of a pre-quotation inspection (who made the task, or is or was assigned
+it) reads the Quotation made from it the same way, so it shows in the task's connections:
+the Technical Office makes it, and a Site Engineer's role reads only their own. Closing the
+assignment, as finishing the inspection does, does not take it back; cancelling it does.
+
 The shares given here carry a mark, so they are taken back when no open assignment needs
 them any more: the assignment closed or deleted, or the contract moved to another project.
 A share that someone widened since (write, submit, share) is left, only unmarked; shares
@@ -24,6 +29,7 @@ MODULE = "Gesc App"
 MARK = "custom_from_project_assignment"
 FLAG = "gesc_project_access_users"
 SKIPPED_USERS = ("Administrator", "Guest")
+SITE_ENGINEER = "Site Engineer"
 
 
 def setup():
@@ -46,6 +52,7 @@ def setup():
 	users = set(
 		frappe.get_all("ToDo", filters={"reference_type": "Project", "status": "Open"}, pluck="allocated_to")
 	) | set(frappe.get_all("DocShare", filters={MARK: 1}, pluck="user"))
+	users |= set(frappe.get_all("Has Role", filters={"role": SITE_ENGINEER, "parenttype": "User"}, pluck="parent"))
 	for user in users:
 		sync_user(user)
 
@@ -54,7 +61,10 @@ def setup():
 
 
 def on_todo_change(todo, method=None):
-	if todo.reference_type != "Project":
+	if todo.reference_type != "Project" and not (
+		todo.reference_type == "Task"
+		and frappe.db.exists("Quotation", {"custom_task": todo.reference_name, "docstatus": ("<", 2)})
+	):
 		return
 	before = todo.get_doc_before_save()
 	_queue({todo.allocated_to, before.allocated_to if before else None})
@@ -81,6 +91,16 @@ def on_project_document_change(doc, method=None):
 	_queue(_assignees(projects))
 
 
+def on_quotation_change(doc, method=None):
+	"""A Quotation made from an inspection, submitted, cancelled, deleted or moved to another
+	task: the Site Engineers of its tasks are brought up to date."""
+	before = doc.get_doc_before_save()
+	tasks = {doc.get("custom_task"), before.get("custom_task") if before else None}
+	if method == "on_update" and before and len(tasks) == 1:
+		return
+	_queue(_site_engineers(tasks))
+
+
 def on_project_change(doc, method=None):
 	if doc.has_value_changed("sales_order"):
 		_queue(_assignees({doc.name}))
@@ -97,6 +117,28 @@ def _assignees(projects):
 			pluck="allocated_to",
 		)
 	)
+
+
+def _site_engineers(tasks):
+	tasks = frappe.get_all(
+		"Task",
+		filters={"name": ("in", [t for t in tasks if t] or [""]), "custom_is_pre_quotation_inspection": 1},
+		fields=["name", "owner"],
+	)
+	if not tasks:
+		return set()
+	users = {task.owner for task in tasks} | set(
+		frappe.get_all(
+			"ToDo",
+			filters={
+				"reference_type": "Task",
+				"reference_name": ("in", [task.name for task in tasks]),
+				"status": ("!=", "Cancelled"),
+			},
+			pluck="allocated_to",
+		)
+	)
+	return {user for user in users if user and SITE_ENGINEER in frappe.get_roles(user)}
 
 
 def _queue(users):
@@ -153,6 +195,38 @@ def sync_user(user):
 
 
 def documents_for(user):
+	return project_documents_for(user) | inspection_quotations_for(user)
+
+
+def inspection_quotations_for(user):
+	"""The Quotations made from the inspections of this Site Engineer. Only the Quotation's
+	own link counts: the task's Quotation field is filled by hand, by anyone editing the task."""
+	if SITE_ENGINEER not in frappe.get_roles(user):
+		return set()
+	tasks = set(
+		frappe.get_all(
+			"ToDo",
+			filters={"reference_type": "Task", "allocated_to": user, "status": ("!=", "Cancelled")},
+			pluck="reference_name",
+		)
+	)
+	inspections = frappe.get_all(
+		"Task",
+		filters={"custom_is_pre_quotation_inspection": 1},
+		or_filters={"owner": user, "name": ("in", list(tasks) or [""])},
+		pluck="name",
+	)
+	if not inspections:
+		return set()
+	return {
+		("Quotation", name)
+		for name in frappe.get_all(
+			"Quotation", filters={"custom_task": ("in", inspections), "docstatus": ("<", 2)}, pluck="name"
+		)
+	}
+
+
+def project_documents_for(user):
 	projects = frappe.get_all(
 		"ToDo", filters={"reference_type": "Project", "allocated_to": user, "status": "Open"}, pluck="reference_name"
 	)

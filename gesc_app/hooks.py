@@ -331,12 +331,16 @@ doc_events = {
 		"on_update": [
 			"gesc_app.gesc_app.task_execution.link_quotation_to_task",
 			"gesc_app.gesc_app.quotation_approval.on_update",
+			# The inspection's Site Engineer reads it (project_access).
+			"gesc_app.gesc_app.project_access.on_quotation_change",
 		],
 		"before_submit": "gesc_app.gesc_app.quotation_approval.before_submit",
 		"on_submit": [
 			"gesc_app.gesc_app.quotation_addendum.on_submit",
 			"gesc_app.gesc_app.task_execution.complete_inspection",
 		],
+		"on_cancel": "gesc_app.gesc_app.project_access.on_quotation_change",
+		"on_trash": "gesc_app.gesc_app.project_access.on_quotation_change",
 		"before_print": "gesc_app.gesc_app.quotation_approval.before_print",
 	},
 	"Communication": {
